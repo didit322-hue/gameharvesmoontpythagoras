@@ -7,14 +7,15 @@
 
   function fresh() {
     return {
-      v: 1, name: '', kelas: '', avatar: 'boy', created: Date.now(),
+      v: 1, name: '', kelas: '', sekolah: '', registered: false, avatar: 'boy', created: Date.now(),
       xp: 0, badges: {}, missions: {}, finish: false,
       games: { A: null, B: null, C: null, D: null },
+      miniGames: { pesawat: null, tetris: null },
       quiz: { best: null, last: null, attempts: 0, draft: null, timerMin: 15 },
       tally: { correct: 0, wrong: 0 },
       materiSeen: {}, explored: 0,
       reflection: null, videoUrls: {},
-      coins: 20, owned: {}, wear: null, jw: {}, gems: 0
+      explore: { w: 0, pos: null, coins: 0, solved: {}, taken: {}, done: {}, owned: {}, equip: {}, seen: {} }
     };
   }
   const S = { data: fresh(), ok: true, listeners: [] };
@@ -30,6 +31,9 @@
     catch (e) { S.ok = false; }
     S.listeners.forEach(f => f());
   };
+  S.fresh = fresh;
+  /* ganti data aktif dengan salinan tersimpan (dipakai saat pindah peran guru <-> siswa) */
+  S.adopt = function (d) { S.data = Object.assign(fresh(), d || {}); S.data.quiz = Object.assign(fresh().quiz, (d && d.quiz) || {}); };
   S.onChange = fn => S.listeners.push(fn);
   S.reset = function () { S.data = fresh(); try { localStorage.removeItem(KEY); } catch (e) {} S.save(); };
 
@@ -41,7 +45,7 @@
     const before = S.level();
     S.data.xp += Math.max(0, Math.round(n));
     S.save();
-    if (S.level() > before) { PP.ui && PP.ui.toast('LEVEL UP! Sekarang level ' + S.level(), 'owl'); PPAudio.sfx('star'); }
+    if (S.level() > before) { PP.ui && PP.ui.toast('LEVEL UP! Sekarang level ' + S.level(), 'owl'); setTimeout(() => PPAudio.sfx('star'), 900); }
     S.checkBadges();
     if (!silent) PPAudio.sfx('point');
   };
@@ -57,7 +61,7 @@
 
   /* ---------- misi ---------- */
   S.missionDone = id => !!(S.data.missions[id] && S.data.missions[id].done);
-  S.missionUnlocked = id => id === 1 || S.missionDone(id - 1);
+  S.missionUnlocked = id => true; // semua pos terbuka
   S.doneCount = () => PP.POS.filter(p => S.missionDone(p.id)).length;
   S.nextMission = () => { const p = PP.POS.find(p => !S.missionDone(p.id)); return p ? p.id : null; };
   S.completeMission = function (id, stars) {
@@ -66,7 +70,7 @@
     prev.done = true; prev.stars = Math.max(prev.stars || 0, stars); prev.plays = (prev.plays || 0) + 1; prev.date = Date.now();
     S.data.missions[id] = prev;
     S.save();
-    if (first) { S.addXP(50 + 10 * stars, true); S.award('m' + id); }
+    if (first) { S.addXP(50 + 10 * stars, true); S.award('m' + id, true); }
     return first;
   };
 
@@ -86,13 +90,28 @@
   };
   S.tallyAnswer = function (ok) { ok ? S.data.tally.correct++ : S.data.tally.wrong++; };
 
+  /* ---------- mini-game (pesawat, tetris) ---------- */
+  S.recordMiniGame = function (gid, skor, combo) {
+    if (!S.data.miniGames) S.data.miniGames = {};
+    const prev = S.data.miniGames[gid] || { best: 0, plays: 0, bestCombo: 0, lastScore: 0 };
+    prev.plays++; prev.lastScore = skor;
+    prev.best = Math.max(prev.best, skor);
+    if (combo != null) prev.bestCombo = Math.max(prev.bestCombo || 0, combo);
+    prev.date = Date.now();
+    S.data.miniGames[gid] = prev;
+    S.save();
+    S.addXP(Math.min(30, Math.round(skor / 10)), true);
+    return prev.best;
+  };
+  S.miniGameBest = gid => (S.data.miniGames && S.data.miniGames[gid]) ? S.data.miniGames[gid].best : -1;
+
   /* ---------- lencana ---------- */
-  S.award = function (id) {
+  S.award = function (id, silent) {
     if (S.data.badges[id]) return false;
     S.data.badges[id] = Date.now();
     S.save();
     const b = PP.BADGES.find(x => x.id === id);
-    if (b && PP.ui) PP.ui.toast('Lencana baru: ' + b.name, 'star');
+    if (b && PP.ui) { PP.ui.toast('Lencana baru: ' + b.name, 'star'); if (!silent) setTimeout(() => PPAudio.sfx('star'), 900); }
     S.data.xp += 20; S.save();
     return true;
   };

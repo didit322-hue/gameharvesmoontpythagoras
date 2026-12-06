@@ -15,23 +15,69 @@
     D: { name: 'Tantangan Akhir', desc: 'Soal campuran dari seluruh materi. Kamu punya tiga nyawa.', how: ['10 soal acak dari seluruh materi.', 'Setiap jawaban salah mengurangi satu nyawa. Nyawa habis, permainan berakhir.', 'Setiap jawaban benar bernilai 10.'], bgm: 'Musik: Minigame 2 (Race)' }
   };
 
-  /* ---------- menu game ---------- */
+  /* ---------- menu game — kartu besar, ramah layar sentuh (IFP) ---------- */
   PP.screens.games = function () {
-    const cards = ['A', 'B', 'C', 'D'].map(k => {
-      const g = S.data.games[k], pos = PP.POS.find(p => p.game === k), m = META[k];
-      return `<div class="panel pad game-card"><div class="gc-top"><span class="gc-l">${k}</span><div><h3>${m.name}</h3><p class="small">${m.desc}</p></div></div>
-        <div class="gc-stat">${g ? PP.stars(g.stars) + `<span class="pill">Terbaik ${g.best}</span><span class="pill">${g.plays}× main</span>` : '<span class="muted small">Belum dimainkan</span>'}</div>
-        <p class="small muted">Menyelesaikan misi: Pos ${pos.id} ${S.missionDone(pos.id) ? '(selesai)' : S.missionUnlocked(pos.id) ? '(terbuka)' : '(terkunci)'}</p>
-        <button class="btn green" data-go="game-${k}">Main Game ${k}</button></div>`;
+    const ALL = [
+      { go: 'game-A', k: 'A', icon: '🔺', name: 'Susun Segitiga',    sub: 'Game A', c1: '#22c55e', c2: '#15803d', d: 'Seret nama sisi ke segitiga siku-siku.' },
+      { go: 'game-B', k: 'B', icon: '📏', name: 'Panjang Sisi',      sub: 'Game B', c1: '#38bdf8', c2: '#0369a1', d: 'Hitung sisi yang belum diketahui.' },
+      { go: 'game-C', k: 'C', icon: '🌉', name: 'Misi Jembatan',     sub: 'Game C', c1: '#fbbf24', c2: '#c2410c', d: 'Bangun jembatan dengan Pythagoras.' },
+      { go: 'game-D', k: 'D', icon: '⚡', name: 'Tantangan Akhir',   sub: 'Game D', c1: '#f87171', c2: '#b91c1c', d: '10 soal campuran, tiga nyawa.' },
+      { mini: 'game_pesawat', m: 'pesawat', icon: '✈️', name: 'Pesawat Pemburu',   sub: 'Bonus', c1: '#60a5fa', c2: '#1d4ed8', d: 'Tembak jawaban yang benar!' },
+      { mini: 'game_tetris',  m: 'tetris',  icon: '🧩', name: 'Tetris Pythagoras', sub: 'Bonus', c1: '#a78bfa', c2: '#6d28d9', d: 'Susun balok, cocokkan tripel.' }
+    ];
+    const gd = (S.data && S.data.games) || {}, md = (S.data && S.data.miniGames) || {};
+    const info = m => {
+      if (m.k) { const g = gd[m.k]; return g ? { best: g.best, stars: g.stars || 0, plays: g.plays || 0 } : null; }
+      const g = md[m.m]; return g && g.plays ? { best: g.best, stars: 0, plays: g.plays } : null;
+    };
+    const played = ALL.filter(m => info(m)).length;
+    const totalStars = ['A', 'B', 'C', 'D'].reduce((n, k) => n + ((gd[k] && gd[k].stars) || 0), 0);
+    const stars = n => '★★★'.split('').map((c, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('');
+
+    const cardHTML = ALL.map((m, i) => {
+      const f = info(m);
+      return `<button type="button" class="gx-card" data-go="${m.go || ''}" data-mini="${m.mini || ''}" style="--c1:${m.c1};--c2:${m.c2};--i:${i}" aria-label="${m.name}. ${f ? 'Skor terbaik ' + f.best : 'Belum dimainkan'}. Ketuk untuk bermain.">
+        <span class="gx-tag ${m.k ? '' : 'bonus'}">${m.k ? m.sub : '🎁 Bonus'}</span>
+        <span class="gx-ic"><span class="gx-glow"></span><span class="gx-emo">${m.icon}</span></span>
+        <b class="gx-nm">${m.name}</b>
+        <span class="gx-ds">${m.d}</span>
+        <span class="gx-ft">${f ? `<span class="gx-sc">🏆 ${f.best}</span>${m.k ? `<span class="gx-st" aria-hidden="true">${stars(f.stars)}</span>` : `<span class="gx-sc">×${f.plays}</span>`}` : '<span class="gx-new">✨ Belum dicoba</span>'}</span>
+        <span class="gx-go">MAIN <i>▶</i></span>
+      </button>`;
     }).join('');
-    return { html: `<div class="wrap"><h2 class="h-title">Game dan Tantangan</h2>${PP.guide('Pilih permainan! Skormu tersimpan dan ikut menjadi nilai. Game juga dipakai untuk menyelesaikan misi di peta.')}<div class="game-grid">${cards}</div></div>` };
+
+    const inst = {
+      html: `<div class="wrap gx-wrap">
+        <div class="gx-hero">
+          <span class="gx-hero-ic">🎮</span>
+          <div class="gx-hero-tx"><h2>Game dan Tantangan</h2><p>Ketuk kartu untuk mulai bermain. Kumpulkan bintang di setiap game!</p></div>
+          <div class="gx-hero-st"><span class="gx-chip">🎯 ${played}/${ALL.length} dicoba</span><span class="gx-chip">⭐ ${totalStars}/12 bintang</span></div>
+        </div>
+        <div class="gx-grid">${cardHTML}</div>
+        <p class="gx-by">Made by Didit Fakhrullah</p>
+      </div>`,
+      mount(root) {
+        const sc = root.querySelector('.gx-wrap'); if (sc && PP.scrollAssist) PP.scrollAssist(sc);
+        root.querySelectorAll('.gx-card').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const go = btn.dataset.go, mini = btn.dataset.mini;
+            if (go) { PP.go(go); }
+            else if (mini) {
+              if (PP.screens[mini]) PP.go(mini);
+              else PP.ui.toast('Mini-game belum termuat. Muat ulang halaman.');
+            }
+          });
+        });
+      }
+    };
+    return inst;
   };
 
   /* ---------- pembungkus game ---------- */
   PP.screens.game = function (arg) {
     const k = META[arg] ? arg : 'A', m = META[k];
     const posId = (PP.POS.find(p => p.game === k) || {}).id;
-    const html = `<div class="wrap narrowish"><div class="panel pad gshell">
+    const html = `<div class="wrap narrowish"><div class="panel gshell">
       <div class="g-head"><span class="gc-l">${k}</span><h2 class="h-title">${m.name}</h2><span class="pill" id="gInfo"></span></div>
       <div id="gbox"></div></div></div>`;
     const inst = { html, timers: [], unmount() { this.timers.forEach(t => { clearInterval(t); clearTimeout(t); cancelAnimationFrame(t); }); } };
@@ -39,7 +85,7 @@
       const box = PP.$('#gbox', root), info = PP.$('#gInfo', root);
       const ctx = { box, info, inst, k, posId };
       const intro = () => {
-        box.innerHTML = `<div class="intro">${PP.guide(m.desc)}<ol class="how sm">${m.how.map(h => `<li><div><p>${h}</p></div></li>`).join('')}</ol>
+        box.innerHTML = `<div class="intro"><p>${m.desc}</p><ol class="how sm">${m.how.map(h => `<li><div><p>${h}</p></div></li>`).join('')}</ol>
           <p class="small muted">${m.bgm}</p>
           <div class="row center"><button class="btn xl green" id="gStart">MULAI</button><button class="btn" data-go="games">Pilih Game Lain</button></div></div>`;
         info.textContent = '';
@@ -52,16 +98,16 @@
 
   function finishGame(ctx, res, again) {
     const { box, k, posId } = ctx;
-    A.sfx('end');
     const stars = S.recordGame(k, res);
     const unlocked = posId && S.missionUnlocked(posId), wasDone = posId && S.missionDone(posId);
     let note = '', modal = null;
     if (stars >= 1 && posId && unlocked) {
       const first = S.completeMission(posId, stars);
       note = `<p class="fb ok"><b>Misi Pos ${posId} ${first ? 'selesai!' : 'diperbarui.'}</b> ${PP.POS[posId - 1].name}</p>`;
-      if (first) modal = { title: PP.POS[posId - 1].name + ' selesai!', stars, unlock: posId < 6, xp: 50 + 10 * stars, actions: [{ label: 'Ke Peta', route: 'peta' }, { label: posId < 6 ? 'Pos Berikutnya' : 'Menuju FINISH', route: posId < 6 ? 'pos-' + (posId + 1) : 'finish', cls: 'green' }] };
+      if (first) modal = { title: PP.POS[posId - 1].name + ' selesai!', stars, xp: 50 + 10 * stars, unlock: PP.nextPlace(posId), actions: [{ label: 'Ke Peta', route: 'peta' }, { label: posId < 6 ? 'Pos Berikutnya' : 'Menuju FINISH', route: posId < 6 ? 'pos-' + (posId + 1) : 'finish', cls: 'green' }] };
     } else if (stars < 1) note = '<p class="fb no">Skor belum mencapai 50. Coba lagi untuk mendapat bintang pertama!</p>';
     else if (posId && !unlocked) note = `<p class="muted small">Skor tersimpan. Pos ${posId} belum terbuka, jadi misinya belum dihitung.</p>`;
+    if (!modal) A.sfx(stars >= 1 ? 'star' : 'end');
     ctx.info.textContent = '';
     box.innerHTML = `<div class="result"><div class="res-stars">${PP.stars(stars)}</div><h3>${res.title || (stars >= 2 ? 'Hebat sekali!' : stars === 1 ? 'Bagus!' : 'Ayo coba lagi!')}</h3>
       <div class="fin-stats"><div><b>${res.score}</b><span>Skor</span></div><div><b>${res.correct}</b><span>Benar</span></div><div><b>${res.wrong}</b><span>Salah</span></div><div><b>+${Math.round(res.score / 4)}</b><span>XP</span></div></div>
@@ -69,7 +115,7 @@
       <div class="row center"><button class="btn green" id="gAgain">Main Lagi</button><button class="btn" data-go="${wasDone || (posId && S.missionDone(posId)) ? 'peta' : 'games'}">${posId && S.missionDone(posId) ? 'Ke Peta' : 'Menu Game'}</button><button class="btn" data-go="menu">Menu Utama</button></div></div>`;
     PP.$('#gAgain').onclick = again;
     if (stars >= 2) PP.ui.confetti(30);
-    if (modal) setTimeout(() => PP.ui.missionComplete(modal), 500);
+    if (modal) setTimeout(() => PP.ui.missionComplete(modal), 400);
   }
 
   const feedback = (ok, text) => `<div class="fb ${ok ? 'ok' : 'no'}">${PP.img('owl_' + (ok ? 2 : 0), 'fbi')}<div><b>${PP.pick(ok ? PP.MSG.right : PP.MSG.wrong)}</b>${text ? `<p>${text}</p>` : ''}</div></div>`;
@@ -90,10 +136,9 @@
       const corner = CORNERS[rnd(4)];
       const t = V.tri({ H: d[0], V: d[1], corner, labels: {}, w: 340, h: 250, m: 46, off: 34 });
       const placed = { h: null, v: null, hyp: null }; let sel = null, checked = false, firstDone = false;
-      box.innerHTML = `<p class="small">Letakkan nama yang tepat pada setiap sisi. <b>Sisi alas</b> adalah kaki yang mendatar, <b>sisi tegak</b> kaki yang tegak.</p>
-        <div class="figbox" style="aspect-ratio:${t.W}/${t.Hh}">${t.svg}${['h', 'v', 'hyp'].map(s => `<button class="slot" data-side="${s}" style="left:${(t.pts[s].x / t.W * 100).toFixed(2)}%;top:${(t.pts[s].y / t.Hh * 100).toFixed(2)}%" aria-label="Tempat nama sisi">?</button>`).join('')}</div>
+      box.innerHTML = `<div class="gsplit"><div class="gl"><div class="figbox" style="--ar:${(t.W / t.Hh).toFixed(3)}">${t.svg}${['h', 'v', 'hyp'].map(s => `<button class="slot" data-side="${s}" style="left:${(t.pts[s].x / t.W * 100).toFixed(2)}%;top:${(t.pts[s].y / t.Hh * 100).toFixed(2)}%" aria-label="Tempat nama sisi">?</button>`).join('')}</div></div><div class="gr"><p class="small">Letakkan nama yang tepat pada setiap sisi. <b>Sisi alas</b> adalah kaki yang mendatar, <b>sisi tegak</b> kaki yang tegak.</p>
         <div class="tray" id="tray">${shuffle(['h', 'v', 'hyp']).map(s => `<button class="dchip" data-v="${s}" type="button">${NAMES[s]}</button>`).join('')}</div>
-        <div id="gfb"></div><div class="row center"><button class="btn green" id="gChk" disabled>Periksa</button></div>`;
+        <div id="gfb"></div><div class="row center"><button class="btn green" id="gChk" disabled>Periksa</button></div></div></div>`;
       const slots = PP.$$('.slot', box), chips = PP.$$('.dchip', box), chk = PP.$('#gChk');
       const refresh = () => {
         slots.forEach(sl => { const v = placed[sl.dataset.side]; sl.textContent = v ? NAMES[v] : '?'; sl.classList.toggle('filled', !!v); });
@@ -173,9 +218,9 @@
       const lab = s => it.unk === s ? (s === 'a' ? 'a = ?' : s === 'b' ? 'b = ?' : 'c = ?') : `${s} = ${f(it[s])} cm`;
       const t = V.tri({ H: it.b, V: it.a, corner: CORNERS[rnd(4)], labels: { h: lab('b'), v: lab('a'), hyp: lab('c') }, w: 360, h: 250, m: 50, off: 22 });
       const unkName = { a: 'sisi tegak (a)', b: 'sisi alas (b)', c: 'sisi miring (c)' }[it.unk];
-      box.innerHTML = `<div class="figure">${t.svg}</div><p class="q-text">Tentukan panjang <b>${unkName}</b> dalam cm.</p>
+      box.innerHTML = `<div class="gsplit"><div class="gl"><div class="figure">${t.svg}</div></div><div class="gr"><p class="q-text">Tentukan panjang <b>${unkName}</b> dalam cm.</p>
         <form class="ans" id="gForm"><input id="gIn" class="cell big" inputmode="decimal" autocomplete="off" placeholder="Jawabanmu" aria-label="Jawaban"><button class="btn green" type="submit">Jawab</button></form>
-        <p class="small muted">Boleh memakai koma desimal, misalnya 12,5.</p><div id="gfb"></div>`;
+        <p class="small muted">Boleh memakai koma desimal, misalnya 12,5.</p><div id="gfb"></div></div></div>`;
       let tries = 0; const inp = PP.$('#gIn', box); inp.focus();
       PP.$('#gForm', box).onsubmit = e => {
         e.preventDefault();
@@ -213,8 +258,8 @@
       if (i >= PP.SCENES_C.length) return finishGame(ctx, { score: Math.round(pts), correct, wrong }, () => gameC(ctx, back));
       const sc = PP.SCENES_C[i++]; info.textContent = `Rintangan ${i}/${PP.SCENES_C.length}`;
       const g = V.scene(sc, false);
-      box.innerHTML = `<h3 class="h-sub">${sc.title}</h3><div class="figure sceneF">${g.svg}</div><p>${sc.story}</p><p class="q-text"><b>${sc.q}</b></p>
-        <div class="opts">${sc.o.map((o, k) => `<button class="opt" data-k="${k}"><span class="ol">${'ABCD'[k]}</span>${o}</button>`).join('')}</div><div id="gfb"></div>`;
+      box.innerHTML = `<div class="gsplit"><div class="gl"><h3 class="h-sub">${sc.title}</h3><div class="figure sceneF">${g.svg}</div><p class="small">${sc.story}</p></div><div class="gr"><p class="q-text"><b>${sc.q}</b></p>
+        <div class="opts grid2">${sc.o.map((o, k) => `<button class="opt" data-k="${k}"><span class="ol">${'ABCD'[k]}</span>${o}</button>`).join('')}</div><div id="gfb"></div></div></div>`;
       const hero = PP.$('#hero', box); hero.innerHTML = `<image id="heroImg" href="assets/img/${me.idle}.png" width="26" height="50" x="${g.from[0] - 13}" y="${g.from[1] - 50}"/>`;
       const img = PP.$('#heroImg', box); let tries = 0, done = false;
       const walk = () => {
@@ -252,7 +297,8 @@
      ===================================================== */
   function gameD(ctx, back) {
     const { box, info } = ctx;
-    const qs = shuffle(PP.POOL_D).slice(0, 10);
+    /* soal Bank Guru (bila ada) dicampur maks. 5 dari 10 soal */
+    const bq = window.PPBank ? shuffle(PPBank.pool()).slice(0, 5) : [], qs = shuffle(shuffle(PP.POOL_D).slice(0, 10 - bq.length).concat(bq));
     let i = 0, lives = 3, correct = 0, wrong = 0, streak = 0;
     const hearts = () => Array.from({ length: 3 }, (_, k) => `<span class="heart ${k < lives ? '' : 'off'}">♥</span>`).join('');
     const end = (over) => finishGame(ctx, { score: correct * 10, correct, wrong, title: over ? 'Nyawa habis, tetap semangat!' : null }, () => gameD(ctx, back));
@@ -260,7 +306,8 @@
       if (i >= qs.length || lives <= 0) return end(lives <= 0);
       const q = qs[i++]; info.textContent = `Soal ${i}/${qs.length}`;
       box.innerHTML = `<div class="d-bar"><span class="hearts" aria-label="Nyawa ${lives}">${hearts()}</span><span class="pill">Skor ${correct * 10}</span>${streak >= 2 ? `<span class="pill ok">Beruntun ${streak}</span>` : ''}</div>
-        <h3 class="q-text">${q.q}</h3><div class="opts">${q.o.map((o, k) => `<button class="opt" data-k="${k}"><span class="ol">${'ABCD'[k]}</span>${o}</button>`).join('')}</div><div id="gfb"></div>`;
+        ${q.fig ? `<div class="xq-fig fx-root">${q.fig}</div>` : ''}<h3 class="q-text">${q.q}</h3><div class="opts grid2">${q.o.map((o, k) => `<button class="opt" data-k="${k}"><span class="ol">${'ABCDE'[k]}</span>${o}</button>`).join('')}</div><div id="gfb"></div>`;
+      { const sv = box.querySelector('.xq-fig svg'); if (sv && window.FX) try { FX.drawShape(sv); } catch (e) { } }
       PP.$$('.opt', box).forEach(b => b.onclick = () => {
         if (b.disabled) return; const ok = +b.dataset.k === q.a;
         PP.$$('.opt', box).forEach(x => x.disabled = true); b.classList.add(ok ? 'right' : 'wrong'); PP.$$('.opt', box)[q.a].classList.add('right');

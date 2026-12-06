@@ -137,7 +137,7 @@
         <line class="ladder" x1="${fx}" y1="196" x2="${wx}" y2="${top}"/>
         <line class="side" x1="${fx}" y1="196" x2="${wx}" y2="196"/><line class="side" x1="${wx}" y1="196" x2="${wx}" y2="${top}"/>
         <path class="rmark" d="M${wx - 12},196 L${wx - 12},184 L${wx},184"/>
-        ${L('5 m', (fx + wx) / 2, 216)}${L('12 m', wx - 8, (196 + top) / 2 + 4, 'end')}${L('tangga = ?', (fx + wx) / 2 - 36, (196 + top) / 2 - 8)}</svg>`;
+        ${L('5 m', (fx + wx) / 2, 216)}${L('12 m', wx + 30, (196 + top) / 2 + 4)}${L('tangga = ?', (fx + wx) / 2 - 12, (196 + top) / 2 - 6, 'end')}</svg>`;
     }
     if (kind === 'field') {                        // 40 m x 30 m, skala 6 px per m
       const s = 6, x0 = 70, y0 = 200 - 30 * s, x1 = x0 + 40 * s;
@@ -183,7 +183,7 @@
       svg = `${sky}<rect class="ground" x="0" y="200" width="400" height="40"/><rect class="wall" x="${wx}" y="20" width="80" height="180"/><rect class="winn" x="${wx + 20}" y="${top - 14}" width="34" height="30"/>
         ${built ? `<line class="ladder" x1="${fx}" y1="200" x2="${wx}" y2="${top}"/>` : `<line class="ladder ghost" x1="${fx}" y1="200" x2="${wx}" y2="${top}"/>`}
         <line class="side" x1="${fx}" y1="200" x2="${wx}" y2="200"/><line class="side" x1="${wx}" y1="200" x2="${wx}" y2="${top}"/>
-        <path class="rmark" d="M${wx - 12},200 L${wx - 12},188 L${wx},188"/>${L(b + ' ' + unit, (fx + wx) / 2, 222)}${L(h + ' ' + unit, wx - 26, (200 + top) / 2)}${L('tangga = ?', (fx + wx) / 2 - 26, (200 + top) / 2 - 10)}`;
+        <path class="rmark" d="M${wx - 12},200 L${wx - 12},188 L${wx},188"/>${L(b + ' ' + unit, (fx + wx) / 2, 222)}${L(h + ' ' + unit, wx + 40, (200 + top) / 2 + 4)}${L('tangga = ?', (fx + wx) / 2 - 12, (200 + top) / 2 - 6, 'end')}`;
       from = [fx, 200]; to = [wx - 6, top + 4];
     } else if (sc.kind === 'bridge') {
       const dh = sc.legs[0], gap = sc.legs[1], s = Math.min(150 / gap, 80 / dh), gx = 140, yL = 100, xR = gx + gap * s, yR = yL + dh * s;

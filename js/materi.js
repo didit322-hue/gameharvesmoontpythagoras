@@ -5,10 +5,11 @@
 (function () {
   const S = PPStore, A = PPAudio, V = PPViz, f = V.fmt;
   PP.screens = PP.screens || {};
-  PP.MATERI_IDS = ['1', '2', '3', '3b', '4', '5', '6'];
+  PP.MATERI_IDS = ['s1', 's2', 's3', '1', '2', '3', '3b', '4', '5', '6'];
+  const TABLAB = { s1: 'Cerita 1', s2: 'Cerita 2', s3: 'Cerita 3' };
   const TITLES = {
     '1': 'Mengenal Segitiga Siku-Siku', '2': 'Mengenal Sisi-Sisi Segitiga', '3': 'Konsep Teorema Pythagoras',
-    '3b': 'Pembuktian Teorema Pythagoras', '4': 'Contoh Perhitungan', '5': 'Penerapan dalam Kehidupan Sehari-hari', '6': 'Kebalikan Teorema dan Triple Pythagoras'
+    '3b': 'Pembuktian Teorema Pythagoras', '4': 'Contoh Perhitungan', '5': 'Penerapan pada Bangun Datar dan Kehidupan', '6': 'Kebalikan Teorema Pythagoras'
   };
   const sq = n => `${f(n)}²`;
 
@@ -49,6 +50,11 @@
      HALAMAN MATERI
      ===================================================== */
   const PAGES = {};
+
+  ['s1', 's2', 's3'].forEach(id => {
+    PAGES[id] = function () { return { body: PP.storyHTML(id), mount(root) { PP.storyMount(root, id); } }; };
+    TITLES[id] = id;
+  });
 
   PAGES['1'] = function () {
     return {
@@ -162,36 +168,52 @@
         <div class="row"><button class="btn green sm" data-act="tbl-check">Periksa</button><button class="btn sm" data-act="tbl-show">Tampilkan jawaban</button><span class="small" id="tblMsg"></span></div>`,
       mount(root) {
         stepper(root, 'ex1'); stepper(root, 'ex2');
+        const cells = () => PP.$$('#trip tbody tr', root);
+        const inputs = () => PP.$$('#trip input.cell', root);
+        const msg = t => { const m = PP.$('#tblMsg', root); if (m) m.textContent = t; };
+        let checked = false;
+        const showBtn = () => PP.$('[data-act=tbl-show]', root);
+        const syncBtn = () => { const b = showBtn(); if (b) { b.disabled = !checked; b.classList.toggle('dis', !checked); } };
         const fill = (tr, r, force) => {
-          const inp = PP.$('input', tr), k = r[3], idx = { a: 0, b: 1, c: 2 }[k], val = r[idx];
-          if (force) inp.value = val;
+          const inp = PP.$('input', tr), idx = { a: 0, b: 1, c: 2 }[r[3]], val = r[idx];
+          if (force) inp.value = String(val).replace('.', ',');
           const v = parseFloat(String(inp.value).replace(',', '.'));
           const ok = Math.abs(v - val) < 1e-9;
-          inp.classList.toggle('ok', ok); inp.classList.toggle('no', inp.value !== '' && !ok);
-          const vals = ok || force ? { a: r[0], b: r[1], c: r[2] } : null;
-          ['a', 'b', 'c'].forEach(s => PP.$('[data-s=' + s + ']', tr).textContent = vals ? vals[s] * vals[s] : '');
+          inp.classList.toggle('ok', ok); inp.classList.toggle('no', inp.value.trim() !== '' && !ok);
+          const all = { a: r[0], b: r[1], c: r[2] };
+          ['a', 'b', 'c'].forEach(k => { PP.$('[data-s=' + k + ']', tr).textContent = (ok || force) ? all[k] * all[k] : ''; });
           return ok;
         };
+        inputs().forEach(i => i.addEventListener('input', () => { checked = false; syncBtn(); msg(''); }));
         PP.acts['tbl-check'] = () => {
-          let n = 0; PP.$$('#trip tbody tr', root).forEach((tr, i) => { if (fill(tr, rows[i])) n++; });
-          PP.$('#tblMsg', root).textContent = n === rows.length ? 'Semua benar! Hebat!' : n + ' dari ' + rows.length + ' benar. Periksa lagi yang berwarna merah.';
+          const empty = inputs().filter(i => i.value.trim() === '').length;
+          if (empty) { A.sfx('wrong'); msg('Isi dulu ' + empty + ' kolom yang masih kosong, lalu tekan Periksa.'); return; }
+          let n = 0; cells().forEach((tr, i) => { if (fill(tr, rows[i])) n++; });
+          checked = true; syncBtn();
+          msg(n === rows.length ? 'Semua benar! Skor 5 dari 5. Hebat!' : 'Skor ' + n + ' dari ' + rows.length + '. Yang merah belum tepat. Tekan Tampilkan jawaban untuk melihat yang benar.');
           A.sfx(n === rows.length ? 'correct' : 'wrong');
         };
-        PP.acts['tbl-show'] = () => { PP.$$('#trip tbody tr', root).forEach((tr, i) => fill(tr, rows[i], true)); PP.$('#tblMsg', root).textContent = 'Jawaban ditampilkan.'; };
+        PP.acts['tbl-show'] = () => {
+          if (!checked) { msg('Isi semua kolom dan tekan Periksa dulu.'); return; }
+          cells().forEach((tr, i) => fill(tr, rows[i], true)); msg('Jawaban yang benar ditampilkan.');
+        };
+        syncBtn();
       }
     };
   };
 
   PAGES['5'] = function () {
+    const F = PP.Fig.FIG;
     const items = {
-      ladder: { t: 'Tangga bersandar pada dinding', svg: V.app('ladder'), steps: ['Tanah, dinding, dan tangga membentuk segitiga siku-siku. Tangga adalah sisi miring.', eq('c² = 12² + 5² = 144 + 25 = 169'), eq('c = √169 = 13 m'), 'Tangga yang dibutuhkan panjangnya <b>13 m</b>.'] },
-      field: { t: 'Diagonal lapangan', svg: V.app('field'), steps: ['Diagonal membagi lapangan persegi panjang menjadi dua segitiga siku-siku.', eq('d² = 40² + 30² = 1.600 + 900 = 2.500'), eq('d = √2.500 = 50 m'), 'Lintasan diagonal panjangnya <b>50 m</b>, lebih pendek daripada 40 + 30 = 70 m.'] },
-      dist: { t: 'Jarak terpendek dua titik', svg: V.app('dist'), steps: ['Jarak terpendek dua titik adalah garis lurus. Selisih koordinat membentuk sisi siku-siku.', eq('AB² = (7 − 1)² + (7 − 1)² = 36 + 36 = 72'), eq('AB = √72 = 6√2 ≈ 8,49 satuan'), 'Jaraknya sekitar <b>8,49 satuan</b>.'] },
-      building: { t: 'Tinggi dan jarak suatu bangunan', svg: V.app('building'), steps: ['Gedung setinggi 15 m dilihat dari titik di tanah yang berjarak 8 m dari kaki gedung.', eq('s² = 15² + 8² = 225 + 64 = 289'), eq('s = √289 = 17 m'), 'Jarak pandang dari titik itu ke puncak gedung adalah <b>17 m</b>. Dengan cara yang sama, jika jarak pandang dan jarak mendatar diketahui, tinggi gedung dapat dicari.'] }
+      pole: { t: 'Tali dan tiang', svg: F.pole(15, 8, 17, 't = ?'), steps: ['Tiang tegak lurus tanah, sehingga tiang, tanah, dan tali membentuk segitiga siku-siku. Tali adalah sisi miring, jarak patok adalah alas, dan tinggi tiang adalah sisi tegak.', eq('t² = 17² − 8²'), eq('t² = 289 − 64 = 225'), eq('t = √225 = 15 m'), 'Jadi tinggi tiang adalah <b>15 m</b>.'] },
+      rect: { t: 'Diagonal persegi panjang', svg: F.rect(), steps: ['Diagonal membagi persegi panjang menjadi dua segitiga siku-siku. Diagonal adalah sisi miring, panjang dan lebar adalah sisi siku-siku.', eq('l² = 14,5² − 10,5²'), eq('l² = 210,25 − 110,25 = 100, jadi l = 10 cm'), eq('Luas = 10,5 × 10 = 105 cm²'), eq('Keliling = 2 × (10,5 + 10) = 41 cm')] },
+      trap: { t: 'Keliling trapesium', svg: F.trapSol(), steps: ['Trapesium siku-siku ini punya sisi miring CD yang belum diketahui. Tarik garis dari D tegak lurus ke BC di titik E, sehingga terbentuk persegi panjang ABED dan segitiga siku-siku DEC.', eq('BE = AD = 27 cm, DE = AB = 24 cm'), eq('EC = BC − BE = 34 − 27 = 7 cm'), eq('CD² = 24² + 7² = 576 + 49 = 625, CD = 25 cm'), eq('Keliling = 24 + 34 + 25 + 27 = 110 cm')] },
+      kite: { t: 'Layang-layang', svg: F.kite(), steps: ['Diagonal layang-layang saling tegak lurus di titik O, sehingga terbentuk empat segitiga siku-siku. Sisi layang-layang menjadi sisi miring.', eq('AB² = AO² + BO² = 5² + 12² = 169, AB = 13 cm'), eq('CB² = CO² + BO² = 9² + 12² = 225, CB = 15 cm'), 'Dua pasang sisi yang sama panjang (13 cm dan 15 cm) memang ciri layang-layang.'] },
+      hang: { t: 'Jembatan Hangzhou', svg: F.hang(), steps: ['Jembatan ini dibangun dengan kabel pancang yang membentuk bangun segitiga siku-siku. Tiang AD berdiri tegak lurus terhadap dasar BC di titik D.', eq('Pada ΔADB: AB² = AD² + BD²'), eq('Pada ΔADC: AC² = AD² + CD²'), 'Jika BD = CD maka AB = AC. Jika ∠BAC juga siku-siku, berlaku pula BC² = AB² + AC².'] }
     };
     const keys = Object.keys(items);
     return {
-      body: `<p>Teorema Pythagoras dipakai tukang bangunan, pelari, pemetaan, dan banyak profesi lain. Pilih salah satu situasi.</p>
+      body: `<p>Teorema Pythagoras dipakai untuk menghitung bagian bangun datar dan masalah sehari-hari. Pilih salah satu situasi dari buku.</p>
         <div class="chips" id="m5chips">${keys.map((k, i) => `<button class="chip ${i === 0 ? 'on' : ''}" data-k="${k}">${items[k].t}</button>`).join('')}</div>
         <div class="two"><div class="figure" id="m5fig"></div><div id="m5txt"></div></div>`,
       mount(root) {
@@ -209,19 +231,19 @@
   PAGES['6'] = function () {
     return {
       body: `<h4>Kebalikan Teorema Pythagoras</h4>
-        <p>Jika pada sebuah segitiga kuadrat sisi terpanjang sama dengan jumlah kuadrat dua sisi lainnya, maka sudut yang menghadap sisi terpanjang adalah <b>sudut siku-siku</b>.</p>
+        <p>Jika pada sebuah segitiga kuadrat sisi terpanjang sama dengan jumlah kuadrat dua sisi lainnya, maka sudut yang menghadap sisi terpanjang adalah <b>sudut siku-siku</b>. Dengan cara ini kita bisa memeriksa apakah sebuah segitiga siku-siku.</p>
         <div class="tool panel-i"><b>Alat cek segitiga</b><p class="small">Masukkan panjang tiga sisi.</p>
-          <div class="row"><input class="cell" id="cs1" inputmode="decimal" value="8" aria-label="Sisi pertama"><input class="cell" id="cs2" inputmode="decimal" value="15" aria-label="Sisi kedua"><input class="cell" id="cs3" inputmode="decimal" value="17" aria-label="Sisi ketiga"></div>
+          <div class="row"><input class="cell" id="cs1" inputmode="decimal" value="10" aria-label="Sisi pertama"><input class="cell" id="cs2" inputmode="decimal" value="17" aria-label="Sisi kedua"><input class="cell" id="cs3" inputmode="decimal" value="21" aria-label="Sisi ketiga"></div>
           <div id="csOut" class="tool-out"></div></div>
-        <h4>Triple Pythagoras</h4>
-        <p>Tiga bilangan asli yang memenuhi c² = a² + b² disebut <b>triple Pythagoras</b>, misalnya 3, 4, 5. Kelipatannya juga triple: 6, 8, 10 dan 9, 12, 15.</p>
-        <p>Rumus pembangkit triple dengan m dan n bilangan asli, m &gt; n:</p>
-        <div class="formula sm">a = m² − n²  ·  b = 2mn  ·  c = m² + n²</div>
-        <div class="tool panel-i"><b>Pembangkit triple</b><div class="row"><label class="small">m <input class="cell" id="tm" type="number" min="2" max="12" value="3"></label><label class="small">n <input class="cell" id="tn" type="number" min="1" max="11" value="2"></label></div>
-          <div id="tOut" class="tool-out"></div></div>
-        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Triple</th><th>Pemeriksaan</th></tr></thead><tbody>
-          ${[[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [20, 21, 29], [9, 40, 41]].map(t => `<tr><td>${t.join(', ')}</td><td>${t[0]}² + ${t[1]}² = ${t[0] ** 2} + ${t[1] ** 2} = ${t[2] ** 2} = ${t[2]}²</td></tr>`).join('')}</tbody></table></div>`,
+        <h4>Contoh dari buku</h4>
+        <div class="two"><div class="figure">${PP.Fig.FIG.abd(true)}</div><div>${stepBox('ex6', [
+          'ΔABC dengan AB = 10 cm, BC = 17 cm, AD = 6 cm, dan CD = 15 cm. BD tegak lurus AC. Apakah ∠B siku-siku?', eq('AC = AD + CD = 6 + 15 = 21 cm'), eq('AB² + BC² = 100 + 289 = 389'), eq('AC² = 21² = 441'),
+          eq('389 ≠ 441') + ' Jadi ∠B <b>bukan</b> sudut siku-siku. Sudut siku-siku pada gambar ada di titik D.'])}</div></div>
+        <h4>Segitiga siku-siku pada buku</h4>
+        <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Sisi-sisinya</th><th>Pemeriksaan</th></tr></thead><tbody>
+          ${[[3, 4, 5], [5, 12, 13], [8, 15, 17], [7, 24, 25], [10, 24, 26], [24, 32, 40]].map(t => `<tr><td>${t.join(', ')}</td><td>${t[0]}² + ${t[1]}² = ${t[0] ** 2} + ${t[1] ** 2} = ${t[2] ** 2} = ${t[2]}²</td></tr>`).join('')}</tbody></table></div>`,
       mount(root) {
+        stepper(root, 'ex6');
         const num = id => parseFloat(String(PP.$(id, root).value).replace(',', '.'));
         const chk = () => {
           const v = [num('#cs1'), num('#cs2'), num('#cs3')], out = PP.$('#csOut', root);
@@ -229,60 +251,117 @@
           const s = v.slice().sort((a, b) => a - b), [a, b, c] = s;
           if (a + b <= c) { out.innerHTML = `<span class="err">Ketiga panjang itu tidak dapat membentuk segitiga, karena ${f(a)} + ${f(b)} ≤ ${f(c)}.</span>`; return; }
           const l = a * a + b * b, r = c * c, ok = Math.abs(l - r) < 1e-9;
-          out.innerHTML = `Sisi terpanjang = ${f(c)}. ${f(a)}² + ${f(b)}² = ${f(l)} dan ${f(c)}² = ${f(r)}.<br><b class="${ok ? 'okc' : 'noc'}">${ok ? 'Sama, jadi segitiga ini siku-siku.' : l > r ? 'Jumlahnya lebih besar, jadi bukan siku-siku (segitiga lancip).' : 'Jumlahnya lebih kecil, jadi bukan siku-siku (segitiga tumpul).'}</b>`;
+          out.innerHTML = `Sisi terpanjang = ${f(c)}. ${f(a)}² + ${f(b)}² = ${f(l)} dan ${f(c)}² = ${f(r)}.<br><b class="${ok ? 'okc' : 'noc'}">${ok ? 'Sama, jadi segitiga ini siku-siku.' : 'Tidak sama, jadi segitiga ini bukan siku-siku.'}</b>`;
         };
         ['#cs1', '#cs2', '#cs3'].forEach(i => PP.$(i, root).addEventListener('input', chk)); chk();
-        const trip = () => {
-          const m = parseInt(PP.$('#tm', root).value, 10), n = parseInt(PP.$('#tn', root).value, 10), out = PP.$('#tOut', root);
-          if (!(m > n && n >= 1)) { out.innerHTML = '<span class="err">Syaratnya m lebih besar dari n, dan keduanya bilangan asli.</span>'; return; }
-          const a = m * m - n * n, b = 2 * m * n, c = m * m + n * n;
-          out.innerHTML = `a = ${m}² − ${n}² = ${a}; b = 2 × ${m} × ${n} = ${b}; c = ${m}² + ${n}² = ${c}<br><b class="okc">Triple: ${a}, ${b}, ${c}</b> (${a}² + ${b}² = ${a * a + b * b} = ${c}²)`;
-        };
-        ['#tm', '#tn'].forEach(i => PP.$(i, root).addEventListener('input', trip)); trip();
       }
     };
   };
 
-  /* ---------- pembungkus halaman materi ---------- */
-  PP.materiPage = function (id, embedded) {
-    const p = PAGES[id](), tag = embedded ? 'h3' : 'h2';
-    return {
-      html: `<section class="panel pad lesson" data-mid="${id}"><${tag} class="h-sub">Materi ${id.toUpperCase()}: ${TITLES[id]}</${tag}>${narrBar(id)}<div class="lesson-body">${p.body}</div></section>`,
-      mount(root) {
-        if (!S.data.materiSeen[id]) { S.data.materiSeen[id] = Date.now(); S.save(); S.addXP(5, true); S.checkBadges(); }
-        p.mount && p.mount(PP.$('[data-mid="' + id + '"]', root) || root);
-      }
+  /* ---------- bagian materi (judul, isi, mount) ---------- */
+  PP.materiParts = function (id) {
+    const p = PAGES[id]();
+    return { id, title: PP.CERITA && PP.CERITA[id] ? PP.CERITA[id].title : 'Materi ' + id.toUpperCase() + ': ' + TITLES[id], body: p.body, mount: p.mount };
+  };
+  function markSeen(id) {
+    if (!S.data.materiSeen[id]) { S.data.materiSeen[id] = Date.now(); S.save(); S.addXP(5, true); S.checkBadges(); }
+  }
+
+  /* ---------- pecah isi materi menjadi slide agar muat satu layar ---------- */
+  function splitGroups(el) {
+    const groups = [[]];
+    Array.from(el.children).forEach(n => {
+      const g = groups[groups.length - 1], has = sel => g.some(x => x.matches(sel));
+      const brk = g.length && (n.matches('h4') || n.matches('.note') || (n.matches('.two') && has('.two')) || (n.matches('.tbl-wrap') && has('.tool,.two')));
+      if (brk) groups.push([]);
+      groups[groups.length - 1].push(n);
+    });
+    return groups;
+  }
+
+  /* =====================================================
+     PP.book — "buku" satu layar: tab + slide + tombol Sebelumnya/Berikutnya
+     spec.pages: [{label,title,html,mount} | {lesson:'3b'}], spec.start: indeks halaman awal,
+     spec.last: {label, route} tombol pada slide terakhir
+     ===================================================== */
+  PP.book = function (spec) {
+    const pages = spec.pages;
+    const lab = p => p.lesson ? (TABLAB[p.lesson] || p.lesson.toUpperCase()) : p.label;
+    const html = `<div class="wrap narrowish"><div class="book">
+      <nav class="tabs" aria-label="Daftar halaman">${pages.map((p, i) => `<button class="tab" data-bk="${i}">${lab(p)}</button>`).join('')}</nav>
+      <section class="panel book-card"><div class="bk-head"><h2 id="bkTitle"></h2></div><div class="bk-body" id="bkBody"></div>
+        <div class="bk-foot"><button class="btn" id="bkPrev"><span>◀</span><span class="lab"> Sebelumnya</span></button><div class="dots" id="bkDots"></div><button class="btn green" id="bkNext"><span class="lab">Berikutnya </span><span>▶</span></button></div></section></div></div>`;
+    const inst = { html };
+    inst.mount = function (root) {
+      const body = PP.$('#bkBody', root), slides = [];
+      pages.forEach((p, pi) => {
+        if (p.lesson) {
+          const part = PP.materiParts(p.lesson), host = document.createElement('div');
+          host.className = 'lesson-body'; host.dataset.mid = p.lesson; host.innerHTML = part.body; host.hidden = true; body.appendChild(host);
+          try { part.mount && part.mount(body); } catch (e) { console.error(e); }
+          const groups = splitGroups(host).filter(g => g.length);
+          groups.forEach((g, gi) => {
+            const el = document.createElement('div'); el.className = 'slide-pg lesson-body'; el.hidden = true;
+            g.forEach(n => el.appendChild(n)); body.appendChild(el);
+            slides.push({ el, page: pi, title: part.title + (groups.length > 1 ? ` (${gi + 1}/${groups.length})` : ''), lesson: p.lesson, gi, gn: groups.length });
+          });
+          host.remove();
+        } else {
+          const el = document.createElement('div'); el.className = 'slide-pg'; el.hidden = true; el.innerHTML = p.html; body.appendChild(el);
+          try { p.mount && p.mount(el); } catch (e) { console.error(e); }
+          slides.push({ el, page: pi, title: p.title, gi: 0, gn: 1 });
+        }
+      });
+      let cur = -1;
+      const firstOf = pi => slides.findIndex(s => s.page === pi);
+      const show = i => {
+        i = Math.max(0, Math.min(slides.length - 1, i));
+        if (i === cur) return; cur = i;
+        slides.forEach((s, k) => s.el.hidden = k !== i);
+        const s = slides[i];
+        if (s.lesson) markSeen(s.lesson);
+        PP.$('#bkTitle', root).textContent = s.title;
+        PP.$$('.tab', root).forEach((t, pi) => {
+          t.classList.toggle('on', pi === s.page);
+          const pg = pages[pi]; t.classList.toggle('seen', !!(pg.lesson && S.data.materiSeen[pg.lesson]));
+          if (pi === s.page) t.scrollIntoView && t.scrollIntoView({ block: 'nearest', inline: 'center' });
+        });
+        const same = slides.filter(x => x.page === s.page);
+        PP.$('#bkDots', root).innerHTML = same.length > 1 ? same.map(x => `<i class="${x === s ? 'on' : ''}"></i>`).join('') : '';
+        const prev = PP.$('#bkPrev', root), next = PP.$('#bkNext', root), end = i === slides.length - 1;
+        prev.disabled = i === 0; prev.classList.toggle('dis', i === 0);
+        next.innerHTML = end && spec.last ? `<span class="lab">${spec.last.label}</span><span>▶</span>` : '<span class="lab">Berikutnya </span><span>▶</span>';
+        next.dataset.end = end && spec.last ? '1' : '';
+        body.scrollTop = 0; s.el.scrollTop = 0;
+      };
+      PP.$('#bkPrev', root).onclick = () => show(cur - 1);
+      PP.$('#bkNext', root).onclick = e => { if (e.currentTarget.dataset.end) PP.go(spec.last.route); else show(cur + 1); };
+      PP.$$('.tab', root).forEach((t, pi) => t.onclick = () => show(firstOf(pi)));
+      show(firstOf(spec.start || 0));
     };
+    return inst;
   };
 
   PP.screens.materi = function (arg) {
-    const id = PP.MATERI_IDS.includes(arg) ? arg : '1';
-    const idx = PP.MATERI_IDS.indexOf(id), pg = PP.materiPage(id);
-    const prev = PP.MATERI_IDS[idx - 1], next = PP.MATERI_IDS[idx + 1];
-    return {
-      html: `<div class="wrap"><nav class="tabs" aria-label="Daftar materi">${PP.MATERI_IDS.map(m => `<button class="tab ${m === id ? 'on' : ''} ${S.data.materiSeen[m] ? 'seen' : ''}" data-go="materi-${m}">${m.toUpperCase()}</button>`).join('')}</nav>
-        ${pg.html}
-        <div class="row between"><button class="btn" ${prev ? `data-go="materi-${prev}"` : 'disabled'}>◀ Sebelumnya</button>
-          ${next ? `<button class="btn green" data-go="materi-${next}">Berikutnya ▶</button>` : `<button class="btn green" data-go="peta">Ke Peta Petualangan</button>`}</div></div>`,
-      mount: pg.mount
-    };
+    const idx = Math.max(0, PP.MATERI_IDS.indexOf(arg));
+    return PP.book({ pages: PP.MATERI_IDS.map(m => ({ lesson: m })), start: idx, last: { label: 'Ke Peta Petualangan', route: 'peta' } });
   };
 
   /* =====================================================
      EKSPLORASI INTERAKTIF
      ===================================================== */
-  PP.screens.eksplorasi = function () {
+  PP.screens.eksplorasiSlider = function () {
     return {
-      html: `<div class="wrap"><div class="panel pad"><h2 class="h-title">Eksplorasi Pythagoras</h2>
+      html: `<div class="wrap narrowish"><div class="panel fill pad"><h2 class="h-title">Eksplorasi Pythagoras</h2>
         <p>Geser pengaturan sisi a (tegak) dan b (alas). Segitiga, sisi miring, dan luas persegi berubah otomatis.</p>
-        <div class="two ex-grid"><div class="figure"><div id="exFig"></div></div>
+        <div class="ex-wrap"><div class="figure"><div id="exFig"></div></div>
           <div class="ex-ctl">
             <label class="slide"><span>Sisi tegak a</span><input type="range" id="exA" min="1" max="20" step="0.5" value="3"><input type="number" id="exAn" min="1" max="20" step="0.5" value="3"></label>
             <label class="slide"><span>Sisi alas b</span><input type="range" id="exB" min="1" max="20" step="0.5" value="4"><input type="number" id="exBn" min="1" max="20" step="0.5" value="4"></label>
             <p class="err" id="exErr" hidden></p>
             <div class="chips" id="exPre"><button class="chip" data-a="3" data-b="4">3 · 4</button><button class="chip" data-a="5" data-b="12">5 · 12</button><button class="chip" data-a="8" data-b="15">8 · 15</button><button class="chip" data-a="6" data-b="8">6 · 8</button><button class="chip" data-a="1" data-b="1">1 · 1</button></div>
             <div class="calc" id="exCalc"></div></div></div>
-        <div class="tip">${PP.img('owl_1', 'tip-i')}<span>Tantangan: temukan a dan b sehingga c bilangan bulat. Itulah triple Pythagoras!</span></div></div></div>`,
+        <div class="tip">${PP.img('owl_1', 'tip-i')}<span>Misi: coba a = 3 dan b = 4. Bandingkan luas persegi kecil (a² dan b²) dengan luas persegi pada sisi miring (c²). Apa yang kamu temukan? Coba juga pasangan lain.</span></div></div></div>`,
       mount(root) {
         const R = id => PP.$(id, root); let changes = 0;
         const read = (id) => { const v = parseFloat(String(R(id).value).replace(',', '.')); return v; };
@@ -294,7 +373,7 @@
           R('#exFig').innerHTML = V.squares(a, b, { w: 460, h: 420 }).svg;
           R('#exCalc').innerHTML = `<div class="cl"><span class="dot sq-a"></span>a² = ${f(a)}² = <b>${f(a * a)}</b></div><div class="cl"><span class="dot sq-b"></span>b² = ${f(b)}² = <b>${f(b * b)}</b></div>
             <div class="cl sum">c² = a² + b² = ${f(a * a)} + ${f(b * b)} = <b>${f(a * a + b * b)}</b></div><div class="cl"><span class="dot sq-c"></span>c = √${f(a * a + b * b)} = <b>${f(c)}</b></div>
-            ${tri && Number.isInteger(a) && Number.isInteger(b) ? `<div class="cl ok">Triple Pythagoras: ${Math.min(a, b)}, ${Math.max(a, b)}, ${c}</div>` : ''}`;
+            <div class="cl ok">Selalu benar: a² + b² = c², yaitu ${f(a * a)} + ${f(b * b)} = ${f(a * a + b * b)}.</div>`;
         };
         const set = (a, b) => { ['A', 'B'].forEach((k, i) => { const v = i ? b : a; R('#ex' + k).value = v; R('#ex' + k + 'n').value = v; }); draw(); };
         ['A', 'B'].forEach(k => {
